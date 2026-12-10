@@ -1,0 +1,155 @@
+name: Lab infrastructure
+
+on:
+  pull_request:
+    paths:
+      - "terraform/**"
+      - ".github/workflows/iac-lab.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Validate and scan Terraform
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.2
+      - name: Format and validate
+        working-directory: terraform
+        run: |
+          terraform fmt -check -recursive
+          terraform init -backend=false
+          terraform validate
+      - name: Scan Terraform configuration
+        run: |
+          python3 -m pip install --user checkov
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          checkov -d terraform --framework terraform --soft-fail
+
+  plan:
+    name: Plan lab changes
+    needs: checks
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+      TF_STATE_KEY: ${{ vars.TF_STATE_KEY }}
+      TF_EXPECTED_ACCOUNT_ID: ${{ vars.TF_EXPECTED_ACCOUNT_ID }}
+      TF_PROJECT_NAME: ${{ vars.TF_PROJECT_NAME }}
+      TF_BACKUP_BUCKET_NAME: ${{ vars.TF_BACKUP_BUCKET_NAME }}
+      TF_EKS_API_CIDR: ${{ vars.TF_EKS_API_CIDR }}
+      TF_EKS_ADMIN_ROLE_ARN: ${{ vars.TF_EKS_ADMIN_ROLE_ARN }}
+      TF_EKS_VERSION: ${{ vars.TF_EKS_VERSION || '1.37' }}
+      TF_EKS_NODE_TYPE: ${{ vars.TF_EKS_NODE_TYPE || 't3.medium' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.2
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_INFRA_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Check that the selected AWS account is the lab account
+        run: |
+          actual_account=$(aws sts get-caller-identity --query Account --output text)
+          test "$actual_account" = "$TF_EXPECTED_ACCOUNT_ID"
+      - name: Create temporary lab settings
+        run: |
+          jq -n \
+            --arg aws_region "$AWS_REGION" \
+            --arg expected_account_id "$TF_EXPECTED_ACCOUNT_ID" \
+            --arg project_name "$TF_PROJECT_NAME" \
+            --arg backup_bucket_name "$TF_BACKUP_BUCKET_NAME" \
+            --arg api_cidr "$TF_EKS_API_CIDR" \
+            --arg admin_role_arn "$TF_EKS_ADMIN_ROLE_ARN" \
+            --arg eks_version "$TF_EKS_VERSION" \
+            --arg node_type "$TF_EKS_NODE_TYPE" \
+            '{aws_region:$aws_region, expected_account_id:$expected_account_id,
+              project_name:$project_name, backup_bucket_name:$backup_bucket_name,
+              eks_kubectl_admin_role_arn:$admin_role_arn,
+              eks_kubernetes_version:$eks_version, eks_node_instance_type:$node_type,
+              ssh_cidr:"0.0.0.0/0", eks_public_access_cidrs:[$api_cidr]}' \
+            > terraform/lab.auto.tfvars.json
+      - name: Create the Terraform plan
+        working-directory: terraform
+        run: |
+          terraform init \
+            -backend-config="bucket=$TF_STATE_BUCKET" \
+            -backend-config="key=$TF_STATE_KEY" \
+            -backend-config="region=$AWS_REGION" \
+            -backend-config="encrypt=true" \
+            -backend-config="use_lockfile=true"
+          terraform plan -var-file=lab.auto.tfvars.json -out=lab.tfplan
+          terraform show -no-color lab.tfplan | awk '/^Plan:/ { print; found=1 } END { if (!found) exit 1 }' >> "$GITHUB_STEP_SUMMARY"
+
+  apply:
+    name: Apply approved lab changes
+    needs: plan
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    environment: lab-apply
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+      TF_STATE_KEY: ${{ vars.TF_STATE_KEY }}
+      TF_EXPECTED_ACCOUNT_ID: ${{ vars.TF_EXPECTED_ACCOUNT_ID }}
+      TF_PROJECT_NAME: ${{ vars.TF_PROJECT_NAME }}
+      TF_BACKUP_BUCKET_NAME: ${{ vars.TF_BACKUP_BUCKET_NAME }}
+      TF_EKS_API_CIDR: ${{ vars.TF_EKS_API_CIDR }}
+      TF_EKS_ADMIN_ROLE_ARN: ${{ vars.TF_EKS_ADMIN_ROLE_ARN }}
+      TF_EKS_VERSION: ${{ vars.TF_EKS_VERSION || '1.37' }}
+      TF_EKS_NODE_TYPE: ${{ vars.TF_EKS_NODE_TYPE || 't3.medium' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.2
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_INFRA_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Check that the selected AWS account is the lab account
+        run: |
+          actual_account=$(aws sts get-caller-identity --query Account --output text)
+          test "$actual_account" = "$TF_EXPECTED_ACCOUNT_ID"
+      - name: Create temporary lab settings
+        run: |
+          jq -n \
+            --arg aws_region "$AWS_REGION" \
+            --arg expected_account_id "$TF_EXPECTED_ACCOUNT_ID" \
+            --arg project_name "$TF_PROJECT_NAME" \
+            --arg backup_bucket_name "$TF_BACKUP_BUCKET_NAME" \
+            --arg api_cidr "$TF_EKS_API_CIDR" \
+            --arg admin_role_arn "$TF_EKS_ADMIN_ROLE_ARN" \
+            --arg eks_version "$TF_EKS_VERSION" \
+            --arg node_type "$TF_EKS_NODE_TYPE" \
+            '{aws_region:$aws_region, expected_account_id:$expected_account_id,
+              project_name:$project_name, backup_bucket_name:$backup_bucket_name,
+              eks_kubectl_admin_role_arn:$admin_role_arn,
+              eks_kubernetes_version:$eks_version, eks_node_instance_type:$node_type,
+              ssh_cidr:"0.0.0.0/0", eks_public_access_cidrs:[$api_cidr]}' \
+            > terraform/lab.auto.tfvars.json
+      - name: Re-plan and apply after approval
+        working-directory: terraform
+        run: |
+          terraform init \
+            -backend-config="bucket=$TF_STATE_BUCKET" \
+            -backend-config="key=$TF_STATE_KEY" \
+            -backend-config="region=$AWS_REGION" \
+            -backend-config="encrypt=true" \
+            -backend-config="use_lockfile=true"
+          terraform plan -var-file=lab.auto.tfvars.json -out=lab.tfplan
+          terraform apply -auto-approve lab.tfplan

@@ -1,0 +1,48 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wiz-exercise
+  namespace: wiz-exercise
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: wiz-exercise
+  template:
+    metadata:
+      labels:
+        app: wiz-exercise
+    spec:
+      serviceAccountName: wiz-exercise
+      containers:
+        - name: web
+          image: replace-with-ecr-uri:exercise
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: MONGODB_URI
+              valueFrom:
+                secretKeyRef:
+                  name: mongodb-credentials
+                  key: uri
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi

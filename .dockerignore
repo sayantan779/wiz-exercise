@@ -1,0 +1,7 @@
+.git
+.gitignore
+terraform/
+work/
+__pycache__/
+*.pyc
+*.tfstate*

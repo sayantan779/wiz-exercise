@@ -1,0 +1,73 @@
+name: Build, scan, and deploy app image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "docker/Dockerfile"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  build-scan-deploy:
+    runs-on: ubuntu-latest
+    if: ${{ vars.LAB_INFRA_READY == 'true' }}
+    permissions:
+      contents: write
+      id-token: write
+      pull-requests: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      TF_EXPECTED_ACCOUNT_ID: ${{ vars.TF_EXPECTED_ACCOUNT_ID }}
+      ECR_REPOSITORY_NAME: ${{ vars.ECR_REPOSITORY_NAME }}
+      ECR_REPOSITORY_URI: ${{ vars.ECR_REPOSITORY_URI }}
+      CANDIDATE_NAME: ${{ vars.CANDIDATE_NAME }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_APP_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Verify the selected lab account and ECR repository
+        run: |
+          account_id=$(aws sts get-caller-identity --query Account --output text)
+          test "$account_id" = "$TF_EXPECTED_ACCOUNT_ID"
+          expected_uri="${account_id}.dkr.ecr.${AWS_REGION}.amazonaws.com/${ECR_REPOSITORY_NAME}"
+          test "$ECR_REPOSITORY_URI" = "$expected_uri"
+      - uses: aws-actions/amazon-ecr-login@v2
+      - uses: docker/setup-buildx-action@v3
+      - name: Build and publish the AMD64 image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/amd64
+          push: true
+          build-args: |
+            CANDIDATE_NAME=${{ vars.CANDIDATE_NAME }}
+          tags: ${{ vars.ECR_REPOSITORY_URI }}:${{ github.sha }}
+      - name: Scan the image before deployment
+        uses: aquasecurity/trivy-action@0.32.0
+        with:
+          image-ref: ${{ vars.ECR_REPOSITORY_URI }}:${{ github.sha }}
+          format: table
+          vuln-type: os,library
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+          ignore-unfixed: true
+      - name: Point GitOps at the scanned image
+        run: python3 scripts/update_image.py "$ECR_REPOSITORY_URI:$GITHUB_SHA"
+      - name: Commit the image update for Argo CD
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          branch: deploy-image/${{ github.sha }}
+          delete-branch: true
+          title: "Deploy app image ${{ github.sha }}"
+          commit-message: "Deploy scanned app image ${{ github.sha }}"
+          body: "The image was built for linux/amd64 and passed the configured Trivy scan. Merge this PR to let Argo CD sync it to the lab cluster."
+          add-paths: kubernetes/deployment.yaml

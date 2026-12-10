@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wiz Exercise Tasks</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main>
+    <p class="eyebrow">WIZ SUPPORT TECHNICAL EXERCISE</p>
+    <h1>Exercise task list</h1>
+    <p class="intro">A small Python application with tasks stored in MongoDB.</p>
+    <form method="post">
+      <label for="title">New task</label>
+      <div class="entry">
+        <input id="title" name="title" maxlength="160" required placeholder="What needs to be done?">
+        <button type="submit">Add task</button>
+      </div>
+    </form>
+    <section aria-labelledby="tasks-heading">
+      <h2 id="tasks-heading">Saved tasks <span>{{ tasks|length }}</span></h2>
+      {% if tasks %}
+        <ul>{% for task in tasks %}<li>{{ task.title }}</li>{% endfor %}</ul>
+      {% else %}
+        <p class="empty">No tasks yet. Add one above.</p>
+      {% endif %}
+    </section>
+    <footer>Data is saved in MongoDB. <a href="/health">Database health</a></footer>
+  </main>
+</body>
+</html>

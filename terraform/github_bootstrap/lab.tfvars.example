@@ -1,0 +1,8 @@
+aws_region          = "replace-with-the-lab-region"
+expected_account_id = "replace-with-the-lab-account-id"
+project_name        = "wiz-exercise"
+github_owner        = "sayantan779"
+github_repository   = "wiz-exercise"
+github_owner_id     = "52605914"
+github_repository_id = "1491642294"
+ecr_repository_name = "wiz-exercise"

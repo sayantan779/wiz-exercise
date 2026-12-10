@@ -1,0 +1,108 @@
+#!/bin/bash
+set -Eeuo pipefail
+
+MONGO_USER="${database_user}"
+MONGO_PASSWORD="${database_password}"
+BACKUP_BUCKET="${backup_bucket}"
+AWS_REGION="${aws_region}"
+
+yum update -y
+yum install -y ca-certificates curl awscli cronie tar gzip shadow-utils
+
+# Amazon Linux 2 with the outdated MongoDB 4.4.32 binaries used in the rehearsal.
+cd /tmp
+curl -fsSLO https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-amazon2-4.4.32.tgz
+mkdir -p /tmp/mongodb-server
+tar -xzf mongodb-linux-x86_64-amazon2-4.4.32.tgz -C /tmp/mongodb-server --strip-components=1
+install -m 0755 /tmp/mongodb-server/bin/* /usr/local/bin/
+
+# MongoDB split the database tools from the server archive; install mongodump too.
+curl -fsSLO https://fastdl.mongodb.org/tools/db/mongodb-database-tools-amazon2-x86_64-100.20.1.tgz
+mkdir -p /tmp/mongodb-tools
+tar -xzf mongodb-database-tools-amazon2-x86_64-100.20.1.tgz -C /tmp/mongodb-tools --strip-components=1
+install -m 0755 /tmp/mongodb-tools/bin/* /usr/local/bin/
+
+id mongodb >/dev/null 2>&1 || useradd --system --no-create-home --shell /sbin/nologin mongodb
+mkdir -p /var/lib/mongodb /var/log/mongodb
+chown -R mongodb:mongodb /var/lib/mongodb /var/log/mongodb
+
+cat > /etc/mongod.conf <<'MONGOEOF'
+storage:
+  dbPath: /var/lib/mongodb
+systemLog:
+  destination: file
+  logAppend: true
+  path: /var/log/mongodb/mongod.log
+net:
+  port: 27017
+  bindIp: 127.0.0.1
+MONGOEOF
+
+cat > /etc/systemd/system/mongod.service <<'SERVICEEOF'
+[Unit]
+Description=MongoDB 4.4 database server
+After=network.target
+
+[Service]
+User=mongodb
+Group=mongodb
+ExecStart=/usr/local/bin/mongod --config /etc/mongod.conf
+Restart=on-failure
+LimitNOFILE=64000
+
+[Install]
+WantedBy=multi-user.target
+SERVICEEOF
+
+systemctl daemon-reload
+systemctl enable --now mongod
+
+for attempt in $(seq 1 60); do
+  if mongo --quiet --eval 'db.runCommand({ping:1}).ok' | grep -q '^1$'; then
+    break
+  fi
+  sleep 2
+done
+
+mongo admin --quiet --eval "db.createUser({user:'${database_user}',pwd:'${database_password}',roles:[{role:'readWrite',db:'wizexercise'}]})"
+
+TOKEN=$(curl -fsS -X PUT -H 'X-aws-ec2-metadata-token-ttl-seconds: 21600' http://169.254.169.254/latest/api/token)
+PRIVATE_IP=$(curl -fsS -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/local-ipv4)
+cat > /etc/mongod.conf <<MONGOEOF
+storage:
+  dbPath: /var/lib/mongodb
+systemLog:
+  destination: file
+  logAppend: true
+  path: /var/log/mongodb/mongod.log
+net:
+  port: 27017
+  bindIp: 127.0.0.1,$PRIVATE_IP
+security:
+  authorization: enabled
+MONGOEOF
+systemctl restart mongod
+
+cat > /etc/wiz-mongodb-backup.env <<ENVEOF
+MONGO_USER='${database_user}'
+MONGO_PASSWORD='${database_password}'
+BACKUP_BUCKET='${backup_bucket}'
+AWS_REGION='${aws_region}'
+ENVEOF
+chmod 600 /etc/wiz-mongodb-backup.env
+
+cat > /usr/local/bin/mongodb-daily-backup <<'BACKUPEOF'
+#!/bin/bash
+set -Eeuo pipefail
+source /etc/wiz-mongodb-backup.env
+STAMP=$(date -u +%Y-%m-%dT%H-%M-%SZ)
+URI="mongodb://${MONGO_USER}:${MONGO_PASSWORD}@127.0.0.1:27017/?authSource=admin"
+mongodump --uri="${URI}" --db wizexercise --archive --gzip \
+  | aws s3 cp - "s3://${BACKUP_BUCKET}/mongodb/${STAMP}.archive.gz" --region "${AWS_REGION}"
+BACKUPEOF
+chmod 700 /usr/local/bin/mongodb-daily-backup
+echo '15 2 * * * root /usr/local/bin/mongodb-daily-backup >> /var/log/mongodb-daily-backup.log 2>&1' > /etc/cron.d/mongodb-daily-backup
+chmod 644 /etc/cron.d/mongodb-daily-backup
+systemctl enable --now crond
+
+echo "MongoDB 4.4 setup finished. Private address: $PRIVATE_IP"
