@@ -13,4 +13,6 @@ terraform init -reconfigure \
   -backend-config="region=$AWS_REGION" \
   -backend-config="encrypt=true" \
   -backend-config="use_lockfile=true"
+terraform workspace select default
+test "$(terraform workspace show)" = "default"
 terraform output -raw ecr_repository_url

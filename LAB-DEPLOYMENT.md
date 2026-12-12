@@ -116,7 +116,7 @@ Save that result as `TF_EKS_ADMIN_ROLE_ARN` before running the infrastructure wo
 
 ## Phase 6 — Build and scan the first app image
 
-After the infrastructure workflow succeeds, run `scripts/get-lab-ecr-uri.sh` from the project root with `AWS_PROFILE`, `AWS_REGION`, `TF_STATE_BUCKET`, and `TF_STATE_KEY` set. Save the printed value as GitHub variable `ECR_REPOSITORY_URI`, set `CANDIDATE_NAME` to `Sayantan Bhattacharya`, then change `LAB_INFRA_READY` to `true`. In **Actions → Build, scan, and deploy app image → Run workflow**, run the app pipeline on `main`. It:
+After the infrastructure workflow succeeds, run `scripts/get-lab-ecr-uri.sh` from the project root with your CloudLabs AWS credentials active and `AWS_REGION`, `TF_STATE_BUCKET`, and `TF_STATE_KEY` set. The script selects the `default` Terraform workspace used by GitHub Actions, even if your local checkout was previously on `personal` or `cloudlabs`. Save the printed value as GitHub variable `ECR_REPOSITORY_URI`, set `CANDIDATE_NAME` to `Sayantan Bhattacharya`, then change `LAB_INFRA_READY` to `true`. In **Actions → Build, scan, and deploy app image → Run workflow**, run the app pipeline on `main`. It:
 
 - builds the image for the EKS node's `linux/amd64` architecture
 - includes `wizexercise.txt` with your name
@@ -128,7 +128,7 @@ Review and merge that image-update pull request. The repository has no AWS crede
 
 ## Phase 7 — Install the controllers and connect Argo CD
 
-On your Mac, configure the CloudLabs CLI login and install `kubectl`, Helm 3, and Terraform. The script uses the [AWS Load Balancer Controller Helm chart](https://github.com/kubernetes-sigs/aws-load-balancer-controller/blob/main/docs/deploy/installation.md) and the [Argo CD Helm chart](https://github.com/argoproj/argo-helm/tree/main/charts/argo-cd). Use the same private backend values as the GitHub workflow. From the project root, run:
+On your Mac, configure the CloudLabs CLI login and install `kubectl`, Helm 3, and Terraform. The script uses the [AWS Load Balancer Controller Helm chart](https://github.com/kubernetes-sigs/aws-load-balancer-controller/blob/main/docs/deploy/installation.md) and the [Argo CD Helm chart](https://github.com/argoproj/argo-helm/tree/main/charts/argo-cd). Use the same private backend values as the GitHub workflow. The script selects the `default` workspace so it reads the infrastructure that GitHub Actions created. From the project root, run:
 
 ```bash
 export AWS_PROFILE=YOUR-LAB-PROFILE

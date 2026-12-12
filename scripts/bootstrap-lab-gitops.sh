@@ -14,6 +14,8 @@ terraform init -reconfigure \
   -backend-config="region=$AWS_REGION" \
   -backend-config="encrypt=true" \
   -backend-config="use_lockfile=true"
+terraform workspace select default
+test "$(terraform workspace show)" = "default"
 REGION="$(terraform output -raw aws_region)"
 CLUSTER="$(terraform output -raw eks_cluster_name)"
 VPC_ID="$(terraform output -raw vpc_id)"
