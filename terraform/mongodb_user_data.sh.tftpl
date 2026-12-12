@@ -96,9 +96,9 @@ cat > /usr/local/bin/mongodb-daily-backup <<'BACKUPEOF'
 set -Eeuo pipefail
 source /etc/wiz-mongodb-backup.env
 STAMP=$(date -u +%Y-%m-%dT%H-%M-%SZ)
-URI="mongodb://${MONGO_USER}:${MONGO_PASSWORD}@127.0.0.1:27017/?authSource=admin"
-mongodump --uri="${URI}" --db wizexercise --archive --gzip \
-  | aws s3 cp - "s3://${BACKUP_BUCKET}/mongodb/${STAMP}.archive.gz" --region "${AWS_REGION}"
+URI="mongodb://$${MONGO_USER}:$${MONGO_PASSWORD}@127.0.0.1:27017/?authSource=admin"
+mongodump --uri="$${URI}" --db wizexercise --archive --gzip \
+  | aws s3 cp - "s3://$${BACKUP_BUCKET}/mongodb/$${STAMP}.archive.gz" --region "$${AWS_REGION}"
 BACKUPEOF
 chmod 700 /usr/local/bin/mongodb-daily-backup
 echo '15 2 * * * root /usr/local/bin/mongodb-daily-backup >> /var/log/mongodb-daily-backup.log 2>&1' > /etc/cron.d/mongodb-daily-backup
