@@ -85,7 +85,7 @@ Copy the two role ARNs from Terraform output. In **GitHub → Settings → Secre
 | `TF_EXPECTED_ACCOUNT_ID` | CloudLabs account ID |
 | `TF_PROJECT_NAME` | `wiz-exercise` |
 | `TF_BACKUP_BUCKET_NAME` | A globally unique name for the required public backup bucket |
-| `TF_EKS_API_CIDR` | Your public IPv4 address with `/32` |
+| `TF_EKS_API_CIDR` | One or more public IPv4 addresses with `/32`, comma-separated and without spaces |
 | `TF_EKS_ADMIN_ROLE_ARN` | Your CloudLabs IAM role ARN, for local `kubectl` access |
 | `TF_EKS_VERSION` | EKS version supported by the lab; default is `1.37` |
 | `TF_EKS_NODE_TYPE` | Allowed node type; default is `t3.medium` |

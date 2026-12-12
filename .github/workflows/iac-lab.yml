@@ -70,7 +70,7 @@ jobs:
             --arg expected_account_id "$TF_EXPECTED_ACCOUNT_ID" \
             --arg project_name "$TF_PROJECT_NAME" \
             --arg backup_bucket_name "$TF_BACKUP_BUCKET_NAME" \
-            --arg api_cidr "$TF_EKS_API_CIDR" \
+            --arg api_cidrs "$TF_EKS_API_CIDR" \
             --arg admin_role_arn "$TF_EKS_ADMIN_ROLE_ARN" \
             --arg eks_version "$TF_EKS_VERSION" \
             --arg node_type "$TF_EKS_NODE_TYPE" \
@@ -78,7 +78,7 @@ jobs:
               project_name:$project_name, backup_bucket_name:$backup_bucket_name,
               eks_kubectl_admin_role_arn:$admin_role_arn,
               eks_kubernetes_version:$eks_version, eks_node_instance_type:$node_type,
-              ssh_cidr:"0.0.0.0/0", eks_public_access_cidrs:[$api_cidr]}' \
+              ssh_cidr:"0.0.0.0/0", eks_public_access_cidrs:($api_cidrs | split(",") | map(gsub(" "; "")))}' \
             > terraform/lab.auto.tfvars.json
       - name: Create the Terraform plan
         working-directory: terraform
@@ -132,7 +132,7 @@ jobs:
             --arg expected_account_id "$TF_EXPECTED_ACCOUNT_ID" \
             --arg project_name "$TF_PROJECT_NAME" \
             --arg backup_bucket_name "$TF_BACKUP_BUCKET_NAME" \
-            --arg api_cidr "$TF_EKS_API_CIDR" \
+            --arg api_cidrs "$TF_EKS_API_CIDR" \
             --arg admin_role_arn "$TF_EKS_ADMIN_ROLE_ARN" \
             --arg eks_version "$TF_EKS_VERSION" \
             --arg node_type "$TF_EKS_NODE_TYPE" \
@@ -140,7 +140,7 @@ jobs:
               project_name:$project_name, backup_bucket_name:$backup_bucket_name,
               eks_kubectl_admin_role_arn:$admin_role_arn,
               eks_kubernetes_version:$eks_version, eks_node_instance_type:$node_type,
-              ssh_cidr:"0.0.0.0/0", eks_public_access_cidrs:[$api_cidr]}' \
+              ssh_cidr:"0.0.0.0/0", eks_public_access_cidrs:($api_cidrs | split(",") | map(gsub(" "; "")))}' \
             > terraform/lab.auto.tfvars.json
       - name: Re-plan and apply after approval
         working-directory: terraform

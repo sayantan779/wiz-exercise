@@ -72,7 +72,7 @@ This project builds the required two-tier exercise using **Flask + MongoDB on EC
 - Prefer an empty sandbox AWS account for rehearsal. This build intentionally gives its VM broad EC2 permissions and exposes the exercise backup bucket publicly; do not run it in an account with important workloads or data.
 - Use a different unique lowercase S3 bucket name in each account. Bucket names are global.
 - An EC2 key pair is optional. The assignment requires public SSH exposure, which is provided by the VM security-group rule. If your account allows key pairs and you want to log in to the VM, set `ssh_key_name`; otherwise leave it blank.
-- In both variable files, replace the example `eks_public_access_cidrs` with your public IPv4 address followed by `/32`. Public SSH remains open as required; the Kubernetes API can stay limited to your computer.
+- In both variable files, replace the example `eks_public_access_cidrs` with your public IPv4 address followed by `/32`. Add additional addresses as separate list entries when needed. Public SSH remains open as required; the Kubernetes API can stay limited to your computers.
 - Set your candidate name when building the image. `terraform.tfvars` is local and ignored by Git.
 - The exercise intentionally exposes a disposable VM's SSH and backup data. Use no personal credentials or real data.
 - Cloud resource costs vary by region, instance type, and lab duration. Use the CloudLabs time limit and budget shown in its portal; do not reuse the earlier personal-account cost estimate for the lab.
