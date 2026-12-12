@@ -51,7 +51,7 @@ jobs:
             CANDIDATE_NAME=${{ vars.CANDIDATE_NAME }}
           tags: ${{ vars.ECR_REPOSITORY_URI }}:${{ github.sha }}
       - name: Scan the image before deployment
-        uses: aquasecurity/trivy-action@0.32.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ${{ vars.ECR_REPOSITORY_URI }}:${{ github.sha }}
           format: table
