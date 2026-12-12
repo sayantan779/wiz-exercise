@@ -53,6 +53,10 @@ resource "aws_eks_cluster" "exercise" {
   tags                      = { Name = var.project_name }
 }
 
+resource "aws_iam_service_linked_role" "eks_nodegroup" {
+  aws_service_name = "eks-nodegroup.amazonaws.com"
+}
+
 resource "aws_cloudwatch_log_group" "eks" {
   name              = "/aws/eks/${var.project_name}/cluster"
   retention_in_days = 7
@@ -74,7 +78,8 @@ resource "aws_eks_node_group" "exercise" {
   depends_on = [
     aws_iam_role_policy_attachment.node_worker,
     aws_iam_role_policy_attachment.node_cni,
-    aws_iam_role_policy_attachment.node_ecr
+    aws_iam_role_policy_attachment.node_ecr,
+    aws_iam_service_linked_role.eks_nodegroup
   ]
   tags = { Name = "${var.project_name}-workers" }
 }
