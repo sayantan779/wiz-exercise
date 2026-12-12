@@ -98,6 +98,13 @@ data "aws_iam_policy_document" "infra_iam" {
   }
 
   statement {
+    sid       = "ReadEKSNodegroupServiceLinkedRole"
+    effect    = "Allow"
+    actions   = ["iam:GetRole"]
+    resources = ["arn:aws:iam::${var.expected_account_id}:role/aws-service-role/eks-nodegroup.amazonaws.com/AWSServiceRoleForAmazonEKSNodegroup"]
+  }
+
+  statement {
     sid       = "PassOnlyExerciseRolesToAWSServices"
     effect    = "Allow"
     actions   = ["iam:PassRole"]
@@ -117,7 +124,7 @@ data "aws_iam_policy_document" "infra_iam" {
     condition {
       test     = "StringLike"
       variable = "iam:AWSServiceName"
-      values   = ["elasticloadbalancing.amazonaws.com", "autoscaling.amazonaws.com", "eks.amazonaws.com"]
+      values   = ["elasticloadbalancing.amazonaws.com", "autoscaling.amazonaws.com", "eks.amazonaws.com", "eks-nodegroup.amazonaws.com"]
     }
   }
 
