@@ -53,6 +53,14 @@ resource "aws_eks_cluster" "exercise" {
   tags                      = { Name = var.project_name }
 }
 
+removed {
+  from = aws_iam_service_linked_role.eks_nodegroup
+
+  lifecycle {
+    destroy = false
+  }
+}
+
 data "aws_iam_role" "eks_nodegroup" {
   name = "AWSServiceRoleForAmazonEKSNodegroup"
 }
