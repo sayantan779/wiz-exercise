@@ -53,8 +53,8 @@ resource "aws_eks_cluster" "exercise" {
   tags                      = { Name = var.project_name }
 }
 
-resource "aws_iam_service_linked_role" "eks_nodegroup" {
-  aws_service_name = "eks-nodegroup.amazonaws.com"
+data "aws_iam_role" "eks_nodegroup" {
+  name = "AWSServiceRoleForAmazonEKSNodegroup"
 }
 
 resource "aws_cloudwatch_log_group" "eks" {
@@ -79,7 +79,7 @@ resource "aws_eks_node_group" "exercise" {
     aws_iam_role_policy_attachment.node_worker,
     aws_iam_role_policy_attachment.node_cni,
     aws_iam_role_policy_attachment.node_ecr,
-    aws_iam_service_linked_role.eks_nodegroup
+    data.aws_iam_role.eks_nodegroup
   ]
   tags = { Name = "${var.project_name}-workers" }
 }
