@@ -16,7 +16,7 @@ spec:
       serviceAccountName: wiz-exercise
       containers:
         - name: web
-          image: 105181454131.dkr.ecr.us-east-1.amazonaws.com/wiz-exercise:fd34e9e717e3dc1031db2bc6ecb16a46a7ac0a1d
+          image: 105181454131.dkr.ecr.us-east-1.amazonaws.com/wiz-exercise:f5a0b89c3223314fdfb21cd1217f9af4b25c0c91
           imagePullPolicy: Always
           ports:
             - name: http
